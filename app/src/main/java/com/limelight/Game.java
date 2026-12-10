@@ -31,6 +31,7 @@ import com.limelight.preferences.GlPreferences;
 import com.limelight.preferences.PreferenceConfiguration;
 import com.limelight.ui.GameGestures;
 import com.limelight.ui.StreamPanZoomHandler;
+import com.limelight.desk.FocusLink;
 import com.limelight.ui.StreamView;
 import com.limelight.utils.Dialog;
 import com.limelight.utils.ServerHelper;
@@ -152,6 +153,12 @@ public class Game extends Activity implements SurfaceHolder.Callback,
     private ImageButton panZoomToggleButton;
     private StreamPanZoomHandler panZoomHandler;
     private boolean panZoomModeActive = false;
+
+    // 电脑上点进输入框自动弹键盘、画面对准输入框（moonlight-desk）
+    private FocusLink focusLink;
+    private float[] preFocusTransform;      // 自动对准前的缩放状态，离开输入框时还原
+    private boolean keyboardAutoShown;
+    private float[] focusRect;              // 最近一次输入框矩形（相对主屏 0~1）
 
     private MediaCodecDecoderRenderer decoderRenderer;
     private boolean reportedCrash;
@@ -1538,9 +1545,68 @@ public class Game extends Activity implements SurfaceHolder.Callback,
         inputManager.toggleSoftInput(0, 0);
     }
 
+    private boolean isImeVisible() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            android.view.WindowInsets wi = getWindow().getDecorView().getRootWindowInsets();
+            return wi != null && wi.isVisible(android.view.WindowInsets.Type.ime());
+        }
+        return keyboardAutoShown;
+    }
+
+    private int imeHeight() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            android.view.WindowInsets wi = getWindow().getDecorView().getRootWindowInsets();
+            if (wi != null) return wi.getInsets(android.view.WindowInsets.Type.ime()).bottom;
+        }
+        return 0;
+    }
+
+    /** 电脑上焦点进 / 出输入框（FocusLink 在主线程回调）。 */
+    private void onTextFocus(boolean focused, float x, float y, float w, float h) {
+        if (isInPictureInPictureMode()) return;
+        InputMethodManager imm = (InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
+        if (focused) {
+            focusRect = new float[] { x, y, w, h };
+            if (!isImeVisible()) {
+                imm.toggleSoftInput(0, 0);
+                keyboardAutoShown = true;
+            }
+            // 键盘弹出有动画，等它高度定下来再对准；已经开着就马上对准
+            streamView.postDelayed(this::alignToFocus, isImeVisible() ? 0 : 350);
+        }
+        else {
+            focusRect = null;
+            if (keyboardAutoShown && isImeVisible()) {
+                imm.hideSoftInputFromWindow(streamView.getWindowToken(), 0);
+            }
+            keyboardAutoShown = false;
+            if (panZoomHandler != null && preFocusTransform != null) {
+                panZoomHandler.restoreTransform(preFocusTransform);
+            }
+            preFocusTransform = null;
+        }
+    }
+
+    private void alignToFocus() {
+        if (focusRect == null || panZoomHandler == null) return;
+        View parent = (View) streamView.getParent();
+        if (parent == null) return;
+        int kb = imeHeight();
+        if (kb == 0 && !isImeVisible()) {
+            // 键盘还没起来（或用户手动关了）：不挪画面
+            return;
+        }
+        if (preFocusTransform == null) {
+            preFocusTransform = panZoomHandler.saveTransform();
+        }
+        float visibleBottom = parent.getHeight() - kb;
+        panZoomHandler.focusOnRect(focusRect[0], focusRect[1], focusRect[2], focusRect[3], 2.0f, visibleBottom);
+    }
+
     private void setPanZoomModeActive(boolean active) {
         LimeLog.info("Pan/zoom navigation mode: " + (active ? "on" : "off"));
         panZoomModeActive = active;
+        panZoomHandler.resetImplicitGesture();
         panZoomToggleButton.setAlpha(active ? 1.0f : 0.5f);
 
         // Cancel any in-progress touches so a gesture that began before the mode
@@ -2054,6 +2120,23 @@ public class Game extends Activity implements SurfaceHolder.Callback,
                     return true;
                 }
 
+                // Outside of navigation mode, pinches still zoom: claim gestures
+                // where the fingers move apart or together, while two-finger
+                // scrolls and taps pass through unchanged
+                if (panZoomHandler != null) {
+                    switch (panZoomHandler.filterImplicitGesture(event)) {
+                        case StreamPanZoomHandler.IMPLICIT_CLAIM_STARTED:
+                            for (TouchContext aTouchContext : touchContextMap) {
+                                aTouchContext.cancelTouch();
+                            }
+                            return true;
+                        case StreamPanZoomHandler.IMPLICIT_CONSUMED:
+                            return true;
+                        default:
+                            break;
+                    }
+                }
+
                 // If this is the parent view, we'll offset our coordinates to appear as if they
                 // are relative to the StreamView like our StreamView touch events are. The
                 // StreamView may also be scaled by navigation mode zoom, which the parent
@@ -2285,6 +2368,10 @@ public class Game extends Activity implements SurfaceHolder.Callback,
     }
 
     private void stopConnection() {
+        if (focusLink != null) {
+            focusLink.stop();
+            focusLink = null;
+        }
         if (connecting || connected) {
             connecting = connected = false;
             updatePipAutoEnter();
@@ -2473,6 +2560,11 @@ public class Game extends Activity implements SurfaceHolder.Callback,
                 connected = true;
                 connecting = false;
                 updatePipAutoEnter();
+
+                if (focusLink == null) {
+                    focusLink = new FocusLink(getIntent().getStringExtra(EXTRA_HOST), Game.this::onTextFocus);
+                    focusLink.start();
+                }
 
                 // Hide the mouse cursor now after a short delay.
                 // Doing it before dismissing the spinner seems to be undone

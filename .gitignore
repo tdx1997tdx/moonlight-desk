@@ -42,3 +42,6 @@ app/.externalNativeBuild/
 
 # NDK stuff
 .cxx/
+# moonlight-desk
+desk/mac-helper/build/
+desk/mac-helper/logs/

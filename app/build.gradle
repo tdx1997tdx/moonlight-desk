@@ -81,6 +81,23 @@ android {
         }
     }
 
+    // moonlight-desk：release 用自己的密钥签名。密钥和密码写在不进 git 的 local.properties：
+    //   desk.storeFile=/绝对路径/desk.jks   desk.storePassword=…   desk.keyAlias=…   desk.keyPassword=…
+    // 没配就不签名（产出 unsigned apk）
+    def deskProps = new Properties()
+    def lp = rootProject.file('local.properties')
+    if (lp.exists()) { lp.withInputStream { deskProps.load(it) } }
+    signingConfigs {
+        desk {
+            if (deskProps['desk.storeFile']) {
+                storeFile file(deskProps['desk.storeFile'])
+                storePassword deskProps['desk.storePassword']
+                keyAlias deskProps['desk.keyAlias']
+                keyPassword deskProps['desk.keyPassword']
+            }
+        }
+    }
+
     buildTypes {
         debug {
             applicationIdSuffix ".debug"
@@ -119,8 +136,9 @@ android {
             //
             // TL;DR: Leave the following line alone!
             applicationIdSuffix ".unofficial"
-            resValue "string", "app_label", "Moonlight"
+            resValue "string", "app_label", "Moonlight 桌面"
             resValue "string", "app_label_root", "Moonlight (Root)"
+            if (deskProps['desk.storeFile']) { signingConfig signingConfigs.desk }
 
             minifyEnabled true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
