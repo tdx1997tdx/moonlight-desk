@@ -2424,8 +2424,80 @@ public class Game extends Activity implements SurfaceHolder.Callback,
         if (swallowWhileImeOpen(event)) {
             return true;
         }
+        int edge = edgeGuard(event);
+        if (edge == EDGE_SWALLOW) {
+            return true;
+        }
+        if (edge == EDGE_RELEASE) {   // 先把扣下的「按下」补发出去，再处理当前事件
+            MotionEvent down = edgeDown;
+            edgeDown = null;
+            watchTapForKeyboard(down);
+            handleMotionEvent(view, down);
+            down.recycle();
+        }
         watchTapForKeyboard(event);
         return handleMotionEvent(view, event);
+    }
+
+    private static final int EDGE_PASS = 0, EDGE_SWALLOW = 1, EDGE_RELEASE = 2;
+    private MotionEvent edgeDown;          // 在屏幕上下边缘按下、还没判定的那个「按下」事件
+    private boolean edgeSwallowing;
+
+    /**
+     * 从屏幕上下边缘滑进来是在叫系统的导航键 / 状态栏，不该发给电脑（用户 2026-12-11 提）。
+     * 在边缘按下时先扣住不发：往屏幕里滑 → 整次手势都不发；没滑就抬起（点 Dock 之类）、横着拖、
+     * 第二根手指按下 → 把扣住的「按下」补发出去照常处理，只是点击晚了一点点。
+     */
+    private int edgeGuard(MotionEvent event) {
+        int action = event.getActionMasked();
+        if (action == MotionEvent.ACTION_DOWN) {
+            edgeSwallowing = false;
+            if (edgeDown != null) { edgeDown.recycle(); edgeDown = null; }
+            int h = getResources().getDisplayMetrics().heightPixels;
+            float y = event.getRawY();
+            float zone = edgeZonePx();
+            if (y >= h - zone || y <= zone) {
+                edgeDown = MotionEvent.obtain(event);
+                return EDGE_SWALLOW;
+            }
+            return EDGE_PASS;
+        }
+        if (edgeSwallowing) {
+            if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) edgeSwallowing = false;
+            return EDGE_SWALLOW;
+        }
+        if (edgeDown == null) return EDGE_PASS;
+        float slop = android.view.ViewConfiguration.get(this).getScaledTouchSlop();
+        float dy = event.getRawY() - edgeDown.getRawY();
+        float dx = event.getRawX() - edgeDown.getRawX();
+        boolean fromBottom = edgeDown.getRawY() > getResources().getDisplayMetrics().heightPixels / 2f;
+        switch (action) {
+            case MotionEvent.ACTION_MOVE:
+                if ((fromBottom ? -dy : dy) > slop) {   // 往屏幕里滑：系统手势
+                    edgeDown.recycle();
+                    edgeDown = null;
+                    edgeSwallowing = true;
+                    return EDGE_SWALLOW;
+                }
+                if (Math.abs(dx) > slop) return EDGE_RELEASE;   // 横着拖：当普通拖动
+                return EDGE_SWALLOW;                             // 还没动够，继续等
+            case MotionEvent.ACTION_CANCEL:
+                edgeDown.recycle();
+                edgeDown = null;
+                return EDGE_SWALLOW;
+            default:   // 抬起（轻点）或第二根手指按下
+                return EDGE_RELEASE;
+        }
+    }
+
+    /** 边缘判定区：系统手势区的高度，至少 24dp。 */
+    private float edgeZonePx() {
+        float min = 24 * getResources().getDisplayMetrics().density;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && streamView != null && streamView.getRootWindowInsets() != null) {
+            android.graphics.Insets g = streamView.getRootWindowInsets().getSystemGestureInsets();
+            return Math.max(min, Math.max(g.top, g.bottom));
+        }
+        return min;
     }
 
     private boolean swallowingGesture;
