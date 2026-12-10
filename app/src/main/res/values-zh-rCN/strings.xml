@@ -285,5 +285,5 @@
     <string name="summary_seekbar_vibrate_fallback_strength">增强或减弱设备的震动强度</string>
     <string name="analogscroll_none">默认 (两个摇杆都控制鼠标)</string>
     <string name="title_seekbar_remote_bitrate">远程视频码率</string>
-    <string name="summary_seekbar_remote_bitrate">连公网地址（出门经香港中转）时用这个码率；在家局域网仍用上面的「视频码率」。线路扛不住画面卡住或连接终结时调低。</string>
+    <string name="summary_seekbar_remote_bitrate">连公网地址（出门经香港中转）时用这个码率，并固定 720p、30 帧；在家局域网仍用上面的分辨率、帧数和「视频码率」。线路扛不住画面卡住或连接终结时调低。</string>
 </resources>

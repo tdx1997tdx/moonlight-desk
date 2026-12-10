@@ -230,6 +230,12 @@ public class Game extends Activity implements SurfaceHolder.Callback,
 
         // Read the stream preferences
         prefConfig = PreferenceConfiguration.readPreferences(this);
+        // moonlight-desk：连公网地址（经中转）时固定 720p + 30 帧，码率用「远程视频码率」，局域网照旧用设置
+        if (isRemoteAddress(getIntent().getStringExtra(EXTRA_HOST))) {
+            prefConfig.width = 1280;
+            prefConfig.height = 720;
+            prefConfig.fps = 30;
+        }
         tombstonePrefs = Game.this.getSharedPreferences("DecoderTombstone", 0);
 
         // Enter landscape unless we're on a square screen

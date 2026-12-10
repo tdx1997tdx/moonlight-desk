@@ -31,7 +31,7 @@
             android:title="@string/title_seekbar_bitrate" />
         <com.limelight.preferences.SeekBarPreference
             android:key="seekbar_remote_bitrate_kbps"
-            android:defaultValue="6000"
+            android:defaultValue="2000"
             seekbar:min="500"
             android:max="50000"
             seekbar:step="500"

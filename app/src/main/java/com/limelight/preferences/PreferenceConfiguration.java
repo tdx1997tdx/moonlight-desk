@@ -30,7 +30,7 @@ public class PreferenceConfiguration {
     static final String FPS_PREF_STRING = "list_fps";
     static final String BITRATE_PREF_STRING = "seekbar_bitrate_kbps";
     static final String REMOTE_BITRATE_PREF_STRING = "seekbar_remote_bitrate_kbps";   // moonlight-desk
-    static final int DEFAULT_REMOTE_BITRATE = 6000;
+    static final int DEFAULT_REMOTE_BITRATE = 2000;
     private static final String BITRATE_PREF_OLD_STRING = "seekbar_bitrate";
     private static final String STRETCH_PREF_STRING = "checkbox_stretch_video";
     private static final String SOPS_PREF_STRING = "checkbox_enable_sops";
@@ -552,7 +552,7 @@ public class PreferenceConfiguration {
         config.remoteBitrate = prefs.getInt(REMOTE_BITRATE_PREF_STRING, DEFAULT_REMOTE_BITRATE);
         config.bitrate = prefs.getInt(BITRATE_PREF_STRING, prefs.getInt(BITRATE_PREF_OLD_STRING, 0) * 1000);
         if (config.bitrate == 0) {
-            config.bitrate = getDefaultBitrate(context);
+            config.bitrate = 10000;   // moonlight-desk：局域网默认 10 Mbps
         }
 
         String audioConfig = prefs.getString(AUDIO_CONFIG_PREF_STRING, DEFAULT_AUDIO_CONFIG);
