@@ -306,4 +306,6 @@
     <string name="analogscroll_none">None (both sticks move the mouse)</string>
     <string name="analogscroll_right">Right analog stick</string>
     <string name="analogscroll_left">Left analog stick</string>
+    <string name="title_seekbar_remote_bitrate">Remote video bitrate</string>
+    <string name="summary_seekbar_remote_bitrate">Used when connecting through a public address (e.g. away from home via a relay). The normal video bitrate is used on the local network.</string>
 </resources>

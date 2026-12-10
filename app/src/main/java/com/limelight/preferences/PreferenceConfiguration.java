@@ -29,6 +29,8 @@ public class PreferenceConfiguration {
     static final String RESOLUTION_PREF_STRING = "list_resolution";
     static final String FPS_PREF_STRING = "list_fps";
     static final String BITRATE_PREF_STRING = "seekbar_bitrate_kbps";
+    static final String REMOTE_BITRATE_PREF_STRING = "seekbar_remote_bitrate_kbps";   // moonlight-desk
+    static final int DEFAULT_REMOTE_BITRATE = 6000;
     private static final String BITRATE_PREF_OLD_STRING = "seekbar_bitrate";
     private static final String STRETCH_PREF_STRING = "checkbox_stretch_video";
     private static final String SOPS_PREF_STRING = "checkbox_enable_sops";
@@ -126,6 +128,7 @@ public class PreferenceConfiguration {
 
     public int width, height, fps;
     public int bitrate;
+    public int remoteBitrate;   // moonlight-desk：连公网地址（经香港中转）时用的码率
     public FormatOption videoFormat;
     public int deadzonePercentage;
     public int oscOpacity;
@@ -546,6 +549,7 @@ public class PreferenceConfiguration {
         }
 
         // This must happen after the preferences migration to ensure the preferences are populated
+        config.remoteBitrate = prefs.getInt(REMOTE_BITRATE_PREF_STRING, DEFAULT_REMOTE_BITRATE);
         config.bitrate = prefs.getInt(BITRATE_PREF_STRING, prefs.getInt(BITRATE_PREF_OLD_STRING, 0) * 1000);
         if (config.bitrate == 0) {
             config.bitrate = getDefaultBitrate(context);

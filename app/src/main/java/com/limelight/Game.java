@@ -489,15 +489,21 @@ public class Game extends Activity implements SurfaceHolder.Callback,
             }
         }
 
+        // moonlight-desk：按线路选码率。连的是公网地址（出门经香港中转）用「远程视频码率」和更小的包，
+        // 局域网 / 私有地址照旧用「视频码率」。串流中途改不了码率，只能开播时定。
+        boolean remoteRoute = isRemoteAddress(host);
+        int streamBitrate = remoteRoute ? prefConfig.remoteBitrate : prefConfig.bitrate;
+        LimeLog.info("Route: " + (remoteRoute ? "remote" : "LAN") + ", bitrate " + streamBitrate + " kbps");
+
         StreamConfiguration config = new StreamConfiguration.Builder()
                 .setResolution(prefConfig.width, prefConfig.height)
                 .setLaunchRefreshRate(prefConfig.fps)
                 .setRefreshRate(chosenFrameRate)
                 .setApp(app)
-                .setBitrate(prefConfig.bitrate)
+                .setBitrate(streamBitrate)
                 .setEnableSops(prefConfig.enableSops)
                 .enableLocalAudioPlayback(prefConfig.playHostAudio)
-                .setMaxPacketSize(1392)
+                .setMaxPacketSize(remoteRoute ? 1024 : 1392)
                 .setRemoteConfiguration(StreamConfiguration.STREAM_CFG_AUTO) // NvConnection will perform LAN and VPN detection
                 .setSupportedVideoFormats(supportedVideoFormats)
                 .setAttachedGamepadMask(gamepadMask)
@@ -1585,6 +1591,30 @@ public class Game extends Activity implements SurfaceHolder.Callback,
                 panZoomHandler.restoreTransform(preFocusTransform);
             }
             preFocusTransform = null;
+        }
+    }
+
+    /** 私有 / 局域网 / Tailscale / 链路本地 / .local 主机名之外的都算远程线路。 */
+    static boolean isRemoteAddress(String host) {
+        if (host == null) return false;
+        String h = host.trim().toLowerCase();
+        if (h.startsWith("[")) h = h.substring(1, h.indexOf(']') > 0 ? h.indexOf(']') : h.length());
+        if (h.endsWith(".local") || h.equals("localhost")) return false;
+        if (h.contains(":")) {   // IPv6
+            return !(h.startsWith("fe80") || h.startsWith("fc") || h.startsWith("fd") || h.equals("::1"));
+        }
+        String[] p = h.split("\\.");
+        if (p.length != 4) return false;   // 主机名，按局域网算
+        try {
+            int a = Integer.parseInt(p[0]), b = Integer.parseInt(p[1]);
+            if (a == 10 || a == 127) return false;
+            if (a == 192 && b == 168) return false;
+            if (a == 172 && b >= 16 && b <= 31) return false;
+            if (a == 169 && b == 254) return false;
+            if (a == 100 && b >= 64 && b <= 127) return false;   // Tailscale / CGNAT
+            return true;
+        } catch (NumberFormatException e) {
+            return false;
         }
     }
 
