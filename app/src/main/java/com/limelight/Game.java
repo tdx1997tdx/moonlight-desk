@@ -256,6 +256,8 @@ public class Game extends Activity implements SurfaceHolder.Callback,
 
         // Listen for non-touch events on the game surface
         streamView = findViewById(R.id.surfaceView);
+        // moonlight-desk：右下角退出按钮，等同返回键（断开串流，电脑上的会话保留）
+        findViewById(R.id.deskExitButton).setOnClickListener(v -> finish());
         streamView.setOnGenericMotionListener(this);
         streamView.setOnKeyListener(this);
         streamView.setInputCallbacks(this);
