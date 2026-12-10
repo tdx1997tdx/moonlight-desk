@@ -139,6 +139,8 @@ android {
             resValue "string", "app_label", "Moonlight 桌面"
             resValue "string", "app_label_root", "Moonlight (Root)"
             if (deskProps['desk.storeFile']) { signingConfig signingConfigs.desk }
+            // 临时导出手机上的设置用：./gradlew -PdeskDebuggable ...（平时不加）
+            debuggable project.hasProperty('deskDebuggable')
 
             minifyEnabled true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'

@@ -288,6 +288,7 @@ public class Game extends Activity implements SurfaceHolder.Callback,
         panZoomToggleButton = findViewById(R.id.panZoomToggleButton);
         if (prefConfig.enablePanZoom) {
             panZoomHandler = new StreamPanZoomHandler(this, streamView);
+            installImeWatcher();
             panZoomToggleButton.setVisibility(View.VISIBLE);
             panZoomToggleButton.setAlpha(0.5f);
             panZoomToggleButton.setOnClickListener(new View.OnClickListener() {
@@ -1584,6 +1585,43 @@ public class Game extends Activity implements SurfaceHolder.Callback,
                 panZoomHandler.restoreTransform(preFocusTransform);
             }
             preFocusTransform = null;
+        }
+    }
+
+    private boolean lastImeVisible;
+
+    /** 盯键盘显示 / 隐藏：用户手动收起键盘时还原缩放；焦点还在输入框里又手动叫出键盘时重新对准。 */
+    private void installImeWatcher() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return;
+        getWindow().getDecorView().setWindowInsetsAnimationCallback(
+                new android.view.WindowInsetsAnimation.Callback(
+                        android.view.WindowInsetsAnimation.Callback.DISPATCH_MODE_CONTINUE_ON_SUBTREE) {
+            @Override
+            public android.view.WindowInsets onProgress(android.view.WindowInsets insets,
+                    java.util.List<android.view.WindowInsetsAnimation> running) {
+                return insets;
+            }
+
+            @Override
+            public void onEnd(android.view.WindowInsetsAnimation animation) {
+                if ((animation.getTypeMask() & android.view.WindowInsets.Type.ime()) == 0) return;
+                onImeVisibilityChanged(isImeVisible());
+            }
+        });
+    }
+
+    private void onImeVisibilityChanged(boolean visible) {
+        if (visible == lastImeVisible) return;
+        lastImeVisible = visible;
+        if (!visible) {
+            keyboardAutoShown = false;
+            if (panZoomHandler != null && preFocusTransform != null) {
+                panZoomHandler.restoreTransform(preFocusTransform);
+            }
+            preFocusTransform = null;
+        }
+        else if (focusRect != null) {
+            alignToFocus();
         }
     }
 

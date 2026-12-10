@@ -80,12 +80,26 @@ struct FocusState: Equatable {
     var rect: CGRect   // 相对主屏 0~1
 }
 
+let DEBUG = ProcessInfo.processInfo.environment["MF_DEBUG"] != nil
+var lastDebug = ""
+func debug(_ s: String) { if DEBUG && s != lastDebug { lastDebug = s; log("调试 " + s) } }
+
 func currentFocus() -> FocusState {
-    guard let appObj = attr(systemWide, kAXFocusedApplicationAttribute) else { return FocusState(focused: false, rect: .zero) }
-    let app = appObj as! AXUIElement
+    var appEl: AXUIElement? = nil
+    if let appObj = attr(systemWide, kAXFocusedApplicationAttribute) {
+        appEl = (appObj as! AXUIElement)
+    } else if let front = NSWorkspace.shared.frontmostApplication {
+        // 系统级查询拿不到时退回「最前面的应用」
+        appEl = AXUIElementCreateApplication(front.processIdentifier)
+    }
+    guard let app = appEl else { debug("拿不到前台应用"); return FocusState(focused: false, rect: .zero) }
     enableAccessibility(app)
-    guard let elObj = attr(app, kAXFocusedUIElementAttribute) else { return FocusState(focused: false, rect: .zero) }
+    guard let elObj = attr(app, kAXFocusedUIElementAttribute) else {
+        debug("应用 \(NSWorkspace.shared.frontmostApplication?.localizedName ?? "?") 没有焦点元素")
+        return FocusState(focused: false, rect: .zero)
+    }
     let el = elObj as! AXUIElement
+    debug("应用 \(NSWorkspace.shared.frontmostApplication?.localizedName ?? "?") 焦点 \(attr(el, kAXRoleAttribute) as? String ?? "?")/\(attr(el, kAXSubroleAttribute) as? String ?? "-")")
     guard isTextInput(el) else { return FocusState(focused: false, rect: .zero) }
     let screen = CGDisplayBounds(CGMainDisplayID())
     var r = rectOf(el) ?? .zero
