@@ -2386,8 +2386,47 @@ public class Game extends Activity implements SurfaceHolder.Callback,
             view.requestUnbufferedDispatch(event);
         }
 
+        if (swallowWhileImeOpen(event)) {
+            return true;
+        }
         watchTapForKeyboard(event);
         return handleMotionEvent(view, event);
+    }
+
+    private boolean swallowingGesture;
+
+    /**
+     * 键盘开着时点画面：只收键盘，不把这次点击发给电脑（像手机上点空白处收键盘）。
+     * 从按下起整次手势都不发给电脑；单指轻点抬起时收键盘，拖动 / 多指直接忽略。
+     */
+    private boolean swallowWhileImeOpen(MotionEvent event) {
+        int action = event.getActionMasked();
+        if (action == MotionEvent.ACTION_DOWN) {
+            swallowingGesture = isImeVisible();
+            if (swallowingGesture) {
+                tapDownX = event.getX();
+                tapDownY = event.getY();
+                tapDownTime = event.getEventTime();
+                tapMulti = false;
+            }
+        }
+        if (!swallowingGesture) return false;
+        if (action == MotionEvent.ACTION_POINTER_DOWN) {
+            tapMulti = true;
+        }
+        else if (action == MotionEvent.ACTION_UP) {
+            swallowingGesture = false;
+            float slop = android.view.ViewConfiguration.get(this).getScaledTouchSlop() * 2;
+            if (!tapMulti && event.getEventTime() - tapDownTime <= 400
+                    && Math.abs(event.getX() - tapDownX) <= slop && Math.abs(event.getY() - tapDownY) <= slop) {
+                InputMethodManager imm = (InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
+                imm.hideSoftInputFromWindow(streamView.getWindowToken(), 0);
+            }
+        }
+        else if (action == MotionEvent.ACTION_CANCEL) {
+            swallowingGesture = false;
+        }
+        return true;
     }
 
     private float tapDownX, tapDownY;
