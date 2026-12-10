@@ -607,12 +607,8 @@ public class Game extends Activity implements SurfaceHolder.Callback,
                 setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_FULL_USER);
             }
         }
-        else if (prefConfig.enablePanZoom) {
-            // Zoom and pan make portrait orientation usable for desktop streaming,
-            // so let the user rotate the device freely
-            setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_FULL_USER);
-        }
         else {
+            // moonlight-desk：串流一律横屏（两个横屏方向随重力切换），不进竖屏（用户 2026-12-11 定）
             // For regular displays, we always request landscape
             setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_USER_LANDSCAPE);
         }
