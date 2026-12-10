@@ -222,7 +222,8 @@ public class StreamPanZoomHandler {
 
     public void restoreTransform(float[] s) {
         if (s == null) return;
-        applyTransform(s[0], s[1], s[2]);
+        // 还原用普通边界规则：画面比屏幕矮时居中（竖屏上下有黑边），不能套对准输入框时「贴顶」的规则
+        applyTransform(s[0], s[1], s[2], false);
     }
 
     /**
@@ -242,16 +243,16 @@ public class StreamPanZoomHandler {
         float cy = (ry + rh / 2) * vh * s;
         float x = pw / 2 - cx;
         float y = visibleBottom * 0.45f - cy;       // 放在可见区域偏上
-        applyTransform(s, x, y);
+        applyTransform(s, x, y, true);
     }
 
-    private void applyTransform(float s, float x, float y) {
+    private void applyTransform(float s, float x, float y, boolean allowAboveTop) {
         scaleFactor = Math.max(MIN_SCALE, Math.min(s, MAX_SCALE));
         streamView.setScaleX(scaleFactor);
         streamView.setScaleY(scaleFactor);
         streamView.setX(x);
         streamView.setY(y);
-        constrainToBounds(true);
+        constrainToBounds(allowAboveTop);
     }
 
     private void constrainToBounds() {
