@@ -1605,19 +1605,22 @@ public class Game extends Activity implements SurfaceHolder.Callback,
         if (host == null) return false;
         String h = host.trim().toLowerCase();
         if (h.startsWith("[")) h = h.substring(1, h.indexOf(']') > 0 ? h.indexOf(']') : h.length());
-        if (h.endsWith(".local") || h.equals("localhost")) return false;
+        // 127.0.0.1 / localhost：手机上「无线调试开关」App 的打洞转发（tsrelay），实际连的是外面的 Mac，按远程算
+        if (h.equals("localhost") || h.equals("::1")) return true;
+        if (h.endsWith(".local")) return false;
         if (h.contains(":")) {   // IPv6
-            return !(h.startsWith("fe80") || h.startsWith("fc") || h.startsWith("fd") || h.equals("::1"));
+            return !(h.startsWith("fe80") || h.startsWith("fc") || h.startsWith("fd"));
         }
         String[] p = h.split("\\.");
         if (p.length != 4) return false;   // 主机名，按局域网算
         try {
             int a = Integer.parseInt(p[0]), b = Integer.parseInt(p[1]);
-            if (a == 10 || a == 127) return false;
+            if (a == 127) return true;   // 打洞转发
+            if (a == 10) return false;
             if (a == 192 && b == 168) return false;
             if (a == 172 && b >= 16 && b <= 31) return false;
             if (a == 169 && b == 254) return false;
-            if (a == 100 && b >= 64 && b <= 127) return false;   // Tailscale / CGNAT
+            if (a == 100 && b >= 64 && b <= 127) return true;    // Tailscale 打洞地址，也是远程
             return true;
         } catch (NumberFormatException e) {
             return false;
