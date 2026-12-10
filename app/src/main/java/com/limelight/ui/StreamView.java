@@ -5,6 +5,9 @@ import android.content.Context;
 import android.util.AttributeSet;
 import android.view.KeyEvent;
 import android.view.SurfaceView;
+import android.view.inputmethod.BaseInputConnection;
+import android.view.inputmethod.EditorInfo;
+import android.view.inputmethod.InputConnection;
 
 public class StreamView extends SurfaceView {
     private double desiredAspectRatio;
@@ -56,6 +59,15 @@ public class StreamView extends SurfaceView {
         }
 
         setMeasuredDimension(measuredWidth, measuredHeight);
+    }
+
+    // moonlight-desk：横屏时输入法默认进「全屏编辑」模式，一个全屏文字框盖住画面、点不到电脑。
+    // 这里给输入法一个不完整的输入连接（文字照旧转成按键事件发出，和原来一样），并声明不要全屏编辑。
+    @Override
+    public InputConnection onCreateInputConnection(EditorInfo outAttrs) {
+        outAttrs.inputType = EditorInfo.TYPE_NULL;
+        outAttrs.imeOptions = EditorInfo.IME_FLAG_NO_EXTRACT_UI | EditorInfo.IME_FLAG_NO_FULLSCREEN;
+        return new BaseInputConnection(this, false);
     }
 
     @Override

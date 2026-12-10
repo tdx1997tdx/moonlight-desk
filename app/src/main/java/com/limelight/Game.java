@@ -2386,7 +2386,47 @@ public class Game extends Activity implements SurfaceHolder.Callback,
             view.requestUnbufferedDispatch(event);
         }
 
+        watchTapForKeyboard(event);
         return handleMotionEvent(view, event);
+    }
+
+    private float tapDownX, tapDownY;
+    private long tapDownTime;
+    private boolean tapMulti;
+
+    /**
+     * 电脑上焦点一直在输入框里、用户手动收了键盘后再点输入框：焦点没变，电脑端不会再发通知。
+     * 所以单指轻点后过 0.4 秒看一眼：焦点还在输入框、键盘没开，就重新弹键盘并对准。
+     * 点到别处让焦点离开的话，这 0.4 秒内会先收到「离开输入框」，不会误弹。
+     */
+    private void watchTapForKeyboard(MotionEvent event) {
+        if (focusLink == null) return;
+        switch (event.getActionMasked()) {
+            case MotionEvent.ACTION_DOWN:
+                tapDownX = event.getX();
+                tapDownY = event.getY();
+                tapDownTime = event.getEventTime();
+                tapMulti = false;
+                break;
+            case MotionEvent.ACTION_POINTER_DOWN:
+                tapMulti = true;
+                break;
+            case MotionEvent.ACTION_UP:
+                float slop = android.view.ViewConfiguration.get(this).getScaledTouchSlop() * 2;
+                if (tapMulti || panZoomModeActive
+                        || event.getEventTime() - tapDownTime > 400
+                        || Math.abs(event.getX() - tapDownX) > slop || Math.abs(event.getY() - tapDownY) > slop) {
+                    return;
+                }
+                streamView.postDelayed(() -> {
+                    if (focusRect == null || isImeVisible() || isInPictureInPictureMode()) return;
+                    InputMethodManager imm = (InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
+                    imm.toggleSoftInput(0, 0);
+                    keyboardAutoShown = true;
+                    // 键盘弹出动画结束后由 onImeVisibilityChanged 对准
+                }, 400);
+                break;
+        }
     }
 
     @Override
